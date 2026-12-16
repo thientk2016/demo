@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@500;700;800&family=Roboto:wght@500;700&display=swap&subset=vietnamese" rel="stylesheet">
 <title>Chấm công DEMO</title>
 <style>
   :root{--bg:#f4f6f8;--card:#fff;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;
@@ -46,6 +48,15 @@
   .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
   .pill.g{background:#dcfce7;color:var(--green)} .pill.a{background:#fef3c7;color:var(--amber)} .pill.r{background:#fee2e2;color:var(--red)}
   h2{font-size:15px;margin:0 0 6px}
+  /* Camera trong app (14/12/2026) — mở thẳng camera như Timemark, không qua app Máy ảnh của máy */
+  .camBox{position:fixed;inset:0;background:#000;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px}
+  .camBox video{width:100%;max-width:520px;max-height:68vh;border-radius:14px;background:#111;object-fit:cover}
+  .camBox video.guong{transform:scaleX(-1)}
+  .camBox .camMsg{color:#fff;font-size:14px;text-align:center;margin:10px 0;line-height:1.5;max-width:520px}
+  .camBox .camBtns{display:flex;gap:10px;width:100%;max-width:520px}
+  .camBox .camBtns button{flex:1;border:none;border-radius:12px;padding:15px 10px;font-size:16px;font-weight:800;cursor:pointer}
+  .camBox .chup{background:var(--brand);color:#fff} .camBox .huy{background:#374151;color:#fff}
+  .camBox .doi{background:transparent;color:#cbd5e1;border:1px solid #475569!important;font-size:14px;font-weight:600;margin-top:10px;max-width:520px;width:100%}
 </style>
 </head>
 <body>
@@ -100,8 +111,14 @@
         <button class="big in" id="btnIn">CHẤM VÀO<small>Clock In</small></button>
         <button class="big out" id="btnOut">CHẤM RA<small>Clock Out</small></button>
       </div>
-      <input type="file" id="cam" accept="image/*" capture="user" class="hidden">
-      <p class="muted" id="anhNote" style="margin:10px 0 0">📷 Bấm chấm sẽ mở camera trước để chụp ảnh khuôn mặt (thay ảnh Timemark).</p>
+      <input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
+      <div id="camBox" class="camBox hidden">
+        <video id="camVid" autoplay playsinline muted></video>
+        <div class="camMsg" id="camMsg">Hướng camera vào nơi làm việc rồi bấm CHỤP.</div>
+        <div class="camBtns"><button class="huy" id="camHuy">Huỷ</button><button class="huy" id="camDoi">🔄 Đổi cam</button><button class="chup" id="camChup">📷 CHỤP</button></div>
+        <button class="doi camBtns" id="camHeThong">Không mở được? Dùng máy ảnh của điện thoại</button>
+      </div>
+      <p class="muted" id="anhNote" style="margin:10px 0 0">📷 Bấm chấm sẽ mở camera ngay trong app (mặc định cam sau, có nút đổi cam) để chụp ảnh nơi làm việc (thay ảnh Timemark). Lần đầu trình duyệt hỏi quyền camera — chọn Cho phép.</p>
       <p class="muted" style="margin:6px 0 0">Giờ ghi nhận là <b>giờ máy chủ</b> lúc bấm (không lấy giờ điện thoại). Cần bật định vị để đối chiếu địa điểm dự án.</p>
     </div>
 
@@ -326,21 +343,180 @@ function batDauCham(loai){
   const n=nsHienTai();
   if(!n) return toast('Chọn họ và tên trước.',true);
   if(n.canPin && !$('pin').value) return toast('Nhập mã PIN.',true);
-  if(data?.cauHinh?.batBuocAnh){ choLoai=loai; $('cam').value=''; $('cam').click(); }
-  else cham(loai,null);
+  if(!data?.cauHinh?.batBuocAnh) return cham(loai,null);
+  choLoai=loai;
+  if(navigator.mediaDevices?.getUserMedia) moCamera(loai);
+  else { $('cam').value=''; $('cam').click(); }   // trình duyệt cũ: dùng máy ảnh của điện thoại
 }
+/* Camera ngay trong app: gọi thẳng phần cứng camera như Timemark (14/12/2026).
+   Máy có app Máy ảnh bị lỗi vẫn chụp được; không chọn được ảnh cũ trong thư viện. */
+let camStream=null;
+// Mặc định CAM SAU (chụp văn phòng / nhà xưởng); có nút đổi cam, nhớ lựa chọn trên máy (15/12/2026)
+let camHuong='environment';
+try{ camHuong=localStorage.getItem('democc_cam')||'environment'; }catch(e){}
+function tatCamera(){ if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; } $('camVid').srcObject=null; $('camBox').classList.add('hidden'); }
+async function moCamera(loai){
+  $('camBox').classList.remove('hidden'); $('camChup').disabled=true;
+  $('camMsg').textContent='Đang mở camera…';
+  if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:camHuong,width:{ideal:1920},height:{ideal:1080}},audio:false});
+    const v=$('camVid'); v.srcObject=camStream; await v.play().catch(()=>{});
+    v.classList.toggle('guong', camHuong==='user');
+    $('camMsg').textContent=(camHuong==='user'?'Cam trước':'Cam sau')+' — hướng camera vào nơi làm việc rồi bấm CHỤP.'; $('camChup').disabled=false;
+  }catch(e){
+    if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+    $('camMsg').innerHTML=(e.name==='NotAllowedError'
+      ? '⚠ Bạn đã chặn quyền camera cho trang này. Bật lại: biểu tượng ổ khoá cạnh địa chỉ (hoặc Cài đặt trình duyệt) › Quyền › Camera › Cho phép.'
+      : '⚠ Không mở được camera trong app ('+esc(e.name||e.message)+').')+'<br>Bấm nút dưới để dùng máy ảnh của điện thoại.';
+  }
+}
+$('camDoi').onclick=()=>{
+  camHuong = camHuong==='user' ? 'environment' : 'user';
+  try{ localStorage.setItem('democc_cam',camHuong); }catch(e){}
+  moCamera(choLoai);
+};
+$('camHuy').onclick=()=>{ tatCamera(); choLoai=null; };
+$('camHeThong').onclick=()=>{ tatCamera(); $('cam').value=''; $('cam').click(); };  // choLoai giữ nguyên cho onchange
+/* ===== KHUNG THÔNG TIN TRÊN ẢNH — kiểu Timemark (bản DEMO 16/12/2026) =====
+   Góc dưới-trái ảnh: nhãn công ty + nhãn VÀO CA / TAN CA có nền màu, giờ chữ lớn, vạch vàng, ngày – thứ,
+   họ tên – phòng, địa điểm, toạ độ, mã ảnh. Chữ trắng có bóng đổ, nền mờ dần như Timemark.
+   Font Roboto Condensed / Roboto (Google Fonts, đủ dấu tiếng Việt). */
+const THU=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
+const TEN_CTY='Công ty DEMO';
+const F_SO='"Roboto Condensed","Arial Narrow",Arial,sans-serif', F_CHU='Roboto,-apple-system,Arial,sans-serif';
+let fontSan=null;
+function napFont(){
+  if(!fontSan) fontSan=(document.fonts ? Promise.all([
+    document.fonts.load('800 80px "Roboto Condensed"','0123456789:'),
+    document.fonts.load('700 30px "Roboto Condensed"','VÀO CA TAN CA Thứ'),
+    document.fonts.load('700 20px Roboto','Họ tên Đặng'),
+    document.fonts.load('500 20px Roboto','Địa điểm'),
+  ]).catch(()=>{}) : Promise.resolve());
+  return Promise.race([fontSan, new Promise(r=>setTimeout(r,2500))]);   // mạng chậm: không chờ quá 2,5 giây
+}
+napFont();
+function maAnh(){ return Math.random().toString(36).slice(2,8).toUpperCase(); }
+function khungBo(g,x,y,w,h,r){ g.beginPath(); if(g.roundRect) g.roundRect(x,y,w,h,r); else g.rect(x,y,w,h); }
+
+/* Làm nét ảnh (unsharp mask nhẹ) trước khi in khung chữ */
+function lamNet(cv, muc){
+  const g=cv.getContext('2d'), W=cv.width, H=cv.height;
+  let im; try{ im=g.getImageData(0,0,W,H); }catch(e){ return; }
+  const a=im.data, o=new Uint8ClampedArray(a), k=muc||0.6, row=W*4;
+  for(let y=1;y<H-1;y++){
+    for(let x=1;x<W-1;x++){
+      const i=y*row+x*4;
+      for(let c=0;c<3;c++){
+        const p=i+c;
+        const mo=(o[p-row]+o[p+row]+o[p-4]+o[p+4]+4*o[p])/8;   // làm mờ nhẹ
+        a[p]=o[p]+k*(o[p]-mo);
+      }
+    }
+  }
+  g.putImageData(im,0,0);
+}
+
+function dongDau(cv, loai){
+  const g=cv.getContext('2d'), W=cv.width, H=cv.height;
+  const s=Math.min(W,H)/420;                              // hệ số cỡ chữ theo kích thước ảnh
+  const n=nsHienTai()||{}, d=new Date(), p2=x=>String(x).padStart(2,'0');
+  const gio=p2(d.getHours())+':'+p2(d.getMinutes());
+  const ngay=p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear();
+  const gn=diaDiemGanNhat();
+  const diaDiem = !pos ? 'Chưa có định vị'
+    : !gn ? 'Chưa có toạ độ dự án'
+    : (gn.k<=gn.banKinh ? gn.ten : 'Ngoài phạm vi · gần '+gn.ten+' '+Math.round(gn.k)+'m');
+  const toaDo = pos ? pos.lat.toFixed(5)+', '+pos.lng.toFixed(5)+' ±'+Math.round(pos.acc)+'m' : '';
+  const ma = maAnh();
+  const vao = loai==='vao';
+  const mauNhan = vao ? '#FFC21A' : '#FF7A1A';             // vàng = vào ca, cam = tan ca
+  const chuNhan = vao ? 'VÀO CA' : 'TAN CA';
+  const fo=(w,px,f)=>w+' '+Math.round(px*s)+'px '+f;
+
+  const x0=12*s, mx=W-24*s;                                // lề trái, bề rộng tối đa
+  const tagH=20*s, gioPx=46, gap=6*s;
+  const dong=[
+    {t:(n.ten||'')+(n.phong?'  ·  '+n.phong:''), f:fo(700,13.5,F_CHU)},
+    {t:'📍 '+diaDiem, f:fo(500,12.5,F_CHU)},
+    ...(toaDo?[{t:'🌐 '+toaDo, f:fo(500,11.5,F_CHU)}]:[]),
+    {t:'#'+ma+'  ·  '+TEN_CTY, f:fo(500,11,F_CHU), mo:true},
+  ];
+  const lh=16.5*s;
+  const hKhoi=tagH+gap+gioPx*s*0.95+gap+dong.length*lh;
+  const y0=H-12*s-hKhoi;
+
+  g.save();
+  // nền mờ dần ở đáy ảnh cho chữ dễ đọc (giống Timemark)
+  const gr=g.createLinearGradient(0,y0-30*s,0,H);
+  gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,0.55)');
+  g.fillStyle=gr; g.fillRect(0,y0-30*s,W,H-y0+30*s);
+  g.textBaseline='middle';
+
+  // 1) Hàng nhãn: [DEMO] [VÀO CA] — có nền màu
+  let x=x0, yT=y0;
+  g.font=fo(800,11.5,F_SO);
+  const wCty=g.measureText('DEMO').width+14*s;
+  g.fillStyle='#ffffff'; khungBo(g,x,yT,wCty,tagH,4*s); g.fill();
+  g.fillStyle='#0f766e'; g.fillText('DEMO',x+7*s,yT+tagH/2+0.5*s);
+  x+=wCty+5*s;
+  g.font=fo(800,12.5,F_SO);
+  const wNhan=g.measureText(chuNhan).width+18*s;
+  g.fillStyle=mauNhan; khungBo(g,x,yT,wNhan,tagH,4*s); g.fill();
+  g.fillStyle=vao?'#1a1a1a':'#ffffff'; g.fillText(chuNhan,x+9*s,yT+tagH/2+0.5*s);
+
+  // 2) Giờ chữ lớn + vạch vàng + ngày / thứ
+  g.shadowColor='rgba(0,0,0,0.55)'; g.shadowBlur=4*s; g.shadowOffsetY=1*s;
+  const yG=yT+tagH+gap, hG=gioPx*s*0.95;
+  g.fillStyle='#ffffff'; g.font=fo(800,gioPx,F_SO); g.textBaseline='alphabetic';
+  g.fillText(gio, x0-1*s, yG+hG*0.92);
+  const wG=g.measureText(gio).width;
+  const xV=x0+wG+8*s;
+  g.shadowBlur=0; g.shadowOffsetY=0;
+  g.fillStyle=mauNhan; g.fillRect(xV, yG+hG*0.12, 3.5*s, hG*0.8);
+  g.shadowBlur=4*s; g.shadowOffsetY=1*s;
+  g.fillStyle='#ffffff'; g.textBaseline='middle';
+  g.font=fo(700,15.5,F_SO); g.fillText(ngay, xV+9*s, yG+hG*0.34);
+  g.font=fo(500,14,F_SO);  g.fillText(THU[d.getDay()], xV+9*s, yG+hG*0.74);
+
+  // 3) Các dòng thông tin
+  let y=yG+hG+gap+lh/2;
+  dong.forEach(r=>{
+    g.font=r.f; g.fillStyle=r.mo?'rgba(255,255,255,0.82)':'#ffffff';
+    g.fillText(r.t, x0, y, mx); y+=lh;
+  });
+  g.restore();
+  return ma;
+}
+/* Kích thước ảnh gửi đi: cạnh dài 1600px, JPEG 0,88 (nét hơn bản cũ 960px / 0,75) */
+const ANH_CANH=1600, ANH_CL=0.88;
+$('camChup').onclick=async()=>{
+  const v=$('camVid'), loai=choLoai;
+  if(!v.videoWidth||!loai) return;
+  $('camChup').disabled=true;
+  const k=Math.min(1,ANH_CANH/Math.max(v.videoWidth,v.videoHeight));
+  const cv=document.createElement('canvas'); cv.width=Math.round(v.videoWidth*k); cv.height=Math.round(v.videoHeight*k);
+  const g=cv.getContext('2d');
+  if(camHuong==='user'){ g.translate(cv.width,0); g.scale(-1,1); }   // cam trước: lưu đúng như hình đang thấy
+  g.drawImage(v,0,0,cv.width,cv.height); g.setTransform(1,0,0,1,0,0);
+  tatCamera(); choLoai=null;
+  lamNet(cv, 0.6);
+  await napFont();
+  dongDau(cv, loai);
+  cham(loai, cv.toDataURL('image/jpeg',ANH_CL), Date.now());
+};
 $('cam').onchange=async()=>{
   const f=$('cam').files[0], loai=choLoai; choLoai=null;
   if(!f||!loai) return;
-  try{ cham(loai, await nenAnh(f), f.lastModified); }catch(e){ toast('Không đọc được ảnh: '+esc(e.message),true); }
+  try{ await napFont(); cham(loai, await nenAnh(f, loai), f.lastModified); }catch(e){ toast('Không đọc được ảnh: '+esc(e.message),true); }
 };
-/* Thu nhỏ ảnh còn ~720px, JPEG ~100KB để gửi nhanh qua 4G */
-function nenAnh(file){
+/* Ảnh từ máy ảnh của điện thoại: thu về cạnh dài 1600px, làm nét, in khung, JPEG 0,88 */
+function nenAnh(file, loai){
   return new Promise((ok,loi)=>{
     const img=new Image(), url=URL.createObjectURL(file);
-    img.onload=()=>{ const k=Math.min(1,720/Math.max(img.width,img.height));
+    img.onload=()=>{ const k=Math.min(1,ANH_CANH/Math.max(img.width,img.height));
       const cv=document.createElement('canvas'); cv.width=Math.round(img.width*k); cv.height=Math.round(img.height*k);
-      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(url); ok(cv.toDataURL('image/jpeg',0.72)); };
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(url); lamNet(cv,0.6); if(loai) dongDau(cv, loai); ok(cv.toDataURL('image/jpeg',ANH_CL)); };
     img.onerror=()=>loi(new Error('ảnh hỏng')); img.src=url;
   });
 }

@@ -116,6 +116,15 @@ Mã nằm trong *Thuộc tính tập lệnh*, không nằm trong code, nên đư
 
 Chưa nhập link thì app chạy **chế độ Thử nghiệm** (dữ liệu mẫu, lưu trên máy, không ghi vào Sheet).
 
+## Camera và khung ảnh (16/12/2026)
+- **Camera trong app:** bấm Chấm vào/ra sẽ mở camera ngay trong trang (gọi thẳng phần cứng như Timemark; mặc định cam sau,
+  có nút 🔄 Đổi cam, máy tự nhớ lựa chọn), không qua app Máy ảnh của điện thoại → máy có app Máy ảnh bị lỗi vẫn chụp được,
+  và không chọn được ảnh cũ trong thư viện. Không mở được thì có nút "Dùng máy ảnh của điện thoại". Lần đầu trình duyệt hỏi quyền camera → Cho phép.
+- **Ảnh nét hơn:** camera xin 1920×1080, ảnh gửi đi cạnh dài 1600px, JPEG chất lượng 0,88, có làm nét nhẹ (khoảng 200–500 KB/ảnh).
+- **Khung thông tin kiểu Timemark** ở góc dưới-trái ảnh: nhãn DEMO + nhãn **VÀO CA** (nền vàng) / **TAN CA** (nền cam),
+  giờ chữ lớn, vạch màu, ngày – thứ, họ tên · phòng, địa điểm (dự án gần nhất hoặc "Ngoài phạm vi"), toạ độ ±sai số, mã ảnh.
+  Font Roboto Condensed / Roboto (Google Fonts, đủ dấu tiếng Việt). Giờ trên ảnh là giờ điện thoại; giờ tính công vẫn là giờ máy chủ.
+
 ## Ảnh chấm công lưu ở đâu
 - **My Drive ▸ 1 Trợ lý AI cho Sếp ▸ Chấm công demo ▸ `2026` ▸ `Tháng 12`** (tự tạo khi có ảnh đầu tiên;
   ID thư mục gốc ở *Cấu hình*!B11 — để trống thì lưu cạnh file Sheet).
