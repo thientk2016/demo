@@ -140,7 +140,7 @@
       <label>3. Loại</label>
       <select id="donLoai">
         <option>Nghỉ không lương</option><option>Phép năm</option><option>Nghỉ ốm</option>
-        <option>Quên chấm vào ca</option><option>Quên chấm tan ca</option>
+        <option>Quên chấm vào ca</option><option>Quên chấm tan ca</option><option>Quên chấm cả vào và ra</option>
         <option>Xin đi muộn</option><option>Xin về sớm</option><option>Công tác</option><option>OT</option>
       </select>
       <label>4. Giờ đề nghị ghi nhận</label>
@@ -547,6 +547,8 @@ async function guiDon(){
   const n=nsHienTai();
   if(!n) return toast('Chọn họ và tên trước.',true);
   const ngay=$('donNgay').value, gio=$('donGio').value.trim(), ly=$('donLyDo').value.trim();
+  if($('donLoai').value==='Quên chấm cả vào và ra' && !(/vào\s*\d{1,2}[:h]\d{2}/i.test(gio) && /ra\s*\d{1,2}[:h]\d{2}/i.test(gio)))
+    return toast('Ghi đủ cả giờ vào và giờ ra, ví dụ: Vào 08:30 – Ra 17:30',true);
   if(!ngay||!gio||!ly) return toast('Điền đủ 5 dòng — thiếu dòng nào đơn không hợp lệ.',true);
   const [y,m,d]=ngay.split('-');
   const body={action:'donTu',ten:n.ten,pin:$('pin').value,ngayApDung:`${d}/${m}/${y}`,loaiDon:$('donLoai').value,gioDeNghi:gio,lyDo:ly};
@@ -562,6 +564,7 @@ async function guiDon(){
 function capNhatHan(){
   const t=$('donLoai').value, map={
     'Phép năm':'Phép năm phải báo trước 3–5 ngày.',
+    'Quên chấm cả vào và ra':'Quên bấm cả vào ca và tan ca: dòng 4 ghi ĐỦ 2 giờ, VD: Vào 08:30 – Ra 17:30. Chỉ được xác nhận trong NGÀY HÔM SAU, cần quản lý xác nhận.',
     'OT':'Bổ sung OT tối đa 2 ngày; cần đủ 3 yếu tố (đủ công, ảnh chấm, báo cáo/xác nhận giao việc).',
     'Công tác':'Đi công tác: gửi xác nhận giao việc hoặc báo cáo, được gửi sau 1 ngày.',
     'Nghỉ ốm':'Nghỉ ốm có thể báo sau (tính có xin phép) nhưng vẫn là nghỉ không lương.',

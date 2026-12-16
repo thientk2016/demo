@@ -125,6 +125,21 @@ Chưa nhập link thì app chạy **chế độ Thử nghiệm** (dữ liệu m�
   giờ chữ lớn, vạch màu, ngày – thứ, họ tên · phòng, địa điểm (dự án gần nhất hoặc "Ngoài phạm vi"), toạ độ ±sai số, mã ảnh.
   Font Roboto Condensed / Roboto (Google Fonts, đủ dấu tiếng Việt). Giờ trên ảnh là giờ điện thoại; giờ tính công vẫn là giờ máy chủ.
 
+## Bảng công tháng theo mẫu HCNS, mã NV, đơn quên chấm cả 2 (16/12/2026)
+- **Bảng chấm công tháng** dựng đúng mẫu file gửi HCNS tính lương (mẫu MISA): STT · Mã nhân viên · Tên · ký hiệu từng ngày ·
+  Số công hưởng 100% lương · Số công không hưởng 100% lương · Đi muộn (buổi) · Về sớm (buổi) · Ghi chú tự viết; nhóm theo phòng,
+  có dòng Cộng nhóm và Tổng cộng, khối "Người chấm công". Kèm sheet **Chi tiết theo ngày** (giờ vào/ra) và **Quy ước ký hiệu**.
+- Ký hiệu: `+` đủ công · `-` nửa công (T7) · `KL` nghỉ không lương · `-;KL ½` làm nửa ngày + nghỉ KL nửa ngày · `P` phép năm ·
+  `-;P ½` · `L` nghỉ lễ · `?` chưa có dữ liệu (chưa tính công, cần xác nhận). Thứ Bảy làm bù (sheet **Lịch nghỉ lễ**) = 1 công.
+- **Không ghi cứng năm/tháng:** ô C5 (tháng), C6 (năm) để trống = tháng hiện tại, sang tháng mới tự nhảy; gõ số để xem tháng cũ.
+  Bảng tự tính lại khi đổi C5/C6 và mỗi giờ (trình kích hoạt do `caiDat` tạo). Menu **Chấm công ▸ Xuất file bảng công tháng gửi HCNS**
+  tách ra file riêng trong thư mục *Bảng tính lương* (tải về Excel được). Sheet "Theo dõi phép" tự lấy năm hiện tại.
+- **Danh mục NS:** cột A là **Mã NV** dạng `NS0001` (tự cấp khi gõ họ tên ở dòng trống cuối, sửa tay được; sai dạng/trùng bị chặn).
+  Trùng họ tên → máy tự thêm mã NV vào sau tên người mới và báo. Cột K = phép đã nghỉ trước khi có app, L = ghi chú phép.
+  Người nghỉ việc: đổi Trạng thái, KHÔNG xoá dòng. File để khu vực Việt Nam: ngày gõ ngày/tháng/năm.
+- **Đơn "Quên chấm cả vào và ra":** dòng 4 ghi đủ 2 giờ (`Vào 08:30 – Ra 17:30`); duyệt xong tự điền cả giờ vào và giờ ra.
+- Sửa `Code.gs` này xong cần: Lưu ▸ chạy `caiDat` 1 lần (cấp quyền mới: trình kích hoạt + menu) ▸ Triển khai ▸ Quản lý triển khai ▸ Phiên bản mới.
+
 ## Ảnh chấm công lưu ở đâu
 - **My Drive ▸ 1 Trợ lý AI cho Sếp ▸ Chấm công demo ▸ `2026` ▸ `Tháng 12`** (tự tạo khi có ảnh đầu tiên;
   ID thư mục gốc ở *Cấu hình*!B11 — để trống thì lưu cạnh file Sheet).
